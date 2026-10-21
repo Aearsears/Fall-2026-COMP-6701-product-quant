@@ -17,3 +17,21 @@ Optional extension: Add a coarse clustering index or rerank a small candidate se
 Compute: CPU.
 
 Reference: Jégou, Douze, and Schmid, Product Quantization for Nearest Neighbor Search, IEEE TPAMI, 2011.
+
+## Requirements
+
+All implementations must use Python, its standard library, NumPy, SciPy, Matplotlib, and/or JAX. JAX automatic differentiation is allowed except when implementing the autodifferentiation engine in Project 6.
+
+Use Git for version control. The final report must clearly describe each participant’s contributions.
+
+Use public datasets or release the complete synthetic-data generator and evaluation seeds.
+
+Include a working baseline, a correctness check, and controlled experiments addressing a clearly stated question.
+
+For paper reproductions, identify the specific figures, experiments, or claims being reproduced. Document changes in architecture, dataset size, training budget, and evaluation.
+
+Pretrained models and compatible loading utilities may be supplied for projects that focus on analysis rather than model construction.
+
+Submit the code, reproducibility instructions, a four-page report written in LaTeX and compiled to PDF, and a short recorded presentation.
+
+Well-explained negative results are acceptable. Extensions should begin only after the required implementation and experiments work.
