@@ -2,10 +2,46 @@
 
 Implementing vector search and product quantization
 
-Download the SIFT1m dataset using the dataset_sift1m script then run convert_sift1m_to_np.py. 
+## Setup
+
+Use Python 3.14. The `requirements.txt` file is a full pip freeze from Python 3.14.
+
+Run these commands from the repository root.
+
+Windows (Git Bash):
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+macOS or Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Check the environment:
+
+```bash
+python -c "import numpy, tensorflow_datasets; print('ok')"
+```
+
+Run the tests:
+
+```bash
+python -m unittest discover -v
+```
+
+Download the SIFT1m dataset using the dataset_sift1m script then run convert_sift1m_to_np.py.
 It should create a folder "data" with the right file. You'll should have a sift1m folder containing 8 tfrecord for the complete dataset and 1 tfrecord for the test set. More info on the tensorflow dataset, we'll be using: https://www.tensorflow.org/datasets/catalog/sift1m
 
-In addition, you should have 4 .npy file. Those contains the numpy arrays for the dataset: sift1m_database.npy for complete dataset and the 3 other are for the test set. In the notebook, it is explain how the tests arrays are splited. 
+In addition, you should have 4 .npy file. Those contains the numpy arrays for the dataset: sift1m_database.npy for complete dataset and the 3 other are for the test set. In the notebook, it is explain how the tests arrays are splited.
 Objective: Understand how a vector database trades retrieval accuracy for speed and memory.
 
 Implementation: Implement exact nearest-neighbor search, k-means, product quantization, and approximate distance computation using lookup tables.
