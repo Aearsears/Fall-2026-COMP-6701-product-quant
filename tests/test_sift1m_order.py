@@ -7,12 +7,18 @@ from pathlib import Path
 import unittest
 
 import numpy as np
-import tensorflow_datasets as tfds
+
+try:
+    import tensorflow_datasets as tfds
+except ModuleNotFoundError:
+    tfds = None
 
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 
+@unittest.skipUnless(
+    tfds is not None and DATA_DIR.is_dir(), "prepare data/ and tfds first")
 class TestSift1mOrder(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
