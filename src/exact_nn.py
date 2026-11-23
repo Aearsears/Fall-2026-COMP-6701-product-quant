@@ -9,6 +9,10 @@ def exact_knn_search(X_db, X_query, k):
         X_db (np.ndarray): Database vectors of shape (N, D).
         X_query (np.ndarray): Query vectors of shape (M, D).
         k (int): Number of nearest neighbors to retrieve.
+
+    Returns:
+        np.ndarray: Database row indices of shape (M, k), one row per query,
+        sorted by increasing squared Euclidean distance. Distances are not returned.
     """ 
     
     # Compute the squared Euclidean distances between all database and query vectors
