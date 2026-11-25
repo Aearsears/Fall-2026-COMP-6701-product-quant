@@ -4,18 +4,11 @@ Implementing vector search and product quantization
 
 ## Setup
 
-### K-means, product quantization, and vector search
+For k-means, product quantization, and synthetic tests, install NumPy and run
+`python -m unittest discover -v`. For SIFT1M data preparation, use the full
+environment below.
 
-Install NumPy in your project virtual environment. Python 3.13 works for these modules and the synthetic demo. Run the commands from the repository root with your virtual environment active.
-
-```bash
-python -m pip install numpy
-python -m unittest tests.test_kmeans tests.test_pq -v
-```
-
-### SIFT1M download and conversion
-
-The SIFT1M preparation scripts use TensorFlow Datasets and TensorFlow. The `requirements.txt` file records the original Python 3.14 environment and includes `tensorflow==2.22.0rc1`. Use the full freeze on a platform with a compatible TensorFlow wheel. For macOS x86-64, TensorFlow's last supported release series is 2.16, with wheels through Python 3.12. See the [TensorFlow install guide](https://www.tensorflow.org/install/pip).
+Use Python 3.14. The `requirements.txt` file is a full pip freeze from Python 3.14.
 
 Run these commands from the repository root.
 
@@ -75,6 +68,8 @@ All implementations must use Python, its standard library, NumPy, SciPy, Matplot
 
 Use Git for version control. The final report must clearly describe each participant’s contributions.
 
+The k-means and product quantization changes were developed with AI assistance.
+
 Use public datasets or release the complete synthetic-data generator and evaluation seeds.
 
 Include a working baseline, a correctness check, and controlled experiments addressing a clearly stated question.
@@ -86,16 +81,3 @@ Pretrained models and compatible loading utilities may be supplied for projects 
 Submit the code, reproducibility instructions, a four-page report written in LaTeX and compiled to PDF, and a short recorded presentation.
 
 Well-explained negative results are acceptable. Extensions should begin only after the required implementation and experiments work.
-
-## K-means and PQ module
-
-The trainable NumPy implementation is in `src/kmeans.py` and
-`src/product_quantization.py`. See [module usage and design notes](docs/KMEANS_PQ.md)
-for APIs, shapes, diagnostics and integration with the existing ADC code.
-
-```bash
-python -m unittest tests.test_kmeans tests.test_pq -v
-python -m examples.pq_demo
-```
-
-These modules require only NumPy. The demo uses synthetic data, not SIFT results.
