@@ -1,14 +1,18 @@
-"""Pipeline tests for ADC, recall, and benchmark rows.
+"""Pipeline tests for ADC, recall, benchmark rows, and CSV output.
 
 Run with: python -m unittest tests.test_pipeline -v
 The SIFT test runs only when data/ has the prepared .npy files.
 """
+import csv
 from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
 
-from src.benchmark import Timer, benchmark_adc, memory_report
+from src.adc import adc_search_batch, reconstruct
+from src.benchmark import (
+    benchmark_adc, benchmark_exact, memory_report, write_row)
 from src.metrics import recall_at_k
 from src.product_quantization import encode_pq, train_pq
 
@@ -61,27 +65,113 @@ class TestPipeline(unittest.TestCase):
     def test_benchmark_row_and_memory(self):
         row = benchmark_adc(
             self.codes, self.centroids, self.queries, self.truth,
-            k=10, index_time_s=0.5, repeat=1)
+            k=10, train_time_s=0.3, encode_time_s=0.2, repeat=1)
         self.assertGreater(row["recall_at_k"], 0.0)
         self.assertLessEqual(row["recall_at_k"], 1.0)
-        self.assertEqual(row["codes_bytes"], self.n * self.m)
-        self.assertEqual(row["codebook_bytes"], self.kstar * self.dim * 4)
+        self.assertEqual(row["codes_bytes"], self.codes.nbytes)
+        self.assertEqual(row["codebook_bytes"], self.centroids.nbytes)
         self.assertEqual(row["original_bytes"], 0)
-        self.assertEqual(row["total_bytes"], row["codes_bytes"] + row["codebook_bytes"])
-        self.assertEqual(row["index_time_s"], 0.5)
+        self.assertEqual(row["ids_bytes"], 0)
+        self.assertEqual(row["database_bytes"], self.codes.nbytes)
+        self.assertEqual(row["index_bytes"], self.centroids.nbytes)
+        self.assertEqual(
+            row["total_bytes"], self.codes.nbytes + self.centroids.nbytes)
+        self.assertAlmostEqual(row["index_time_s"], 0.5)
         self.assertGreaterEqual(row["query_time_s"], 0.0)
-
-    def test_memory_report_with_originals(self):
-        report = memory_report(
-            self.n, self.dim, self.m, self.kstar, keep_original=True)
-        self.assertEqual(report["original_bytes"], self.n * self.dim * 4)
+        self.assertGreaterEqual(row["lut_time_s"], 0.0)
+        self.assertGreaterEqual(row["scan_time_s"], 0.0)
         self.assertAlmostEqual(
-            report["bytes_per_vector"], report["total_bytes"] / self.n)
+            row["lut_time_s"] + row["scan_time_s"], row["query_time_s"])
+        self.assertEqual(row["code_bits"], self.m * 4)
+        self.assertEqual(row["n_train"], 0)
+        self.assertEqual(row["dataset"], "")
+        self.assertEqual(row["seed"], 0)
 
-    def test_timer(self):
-        with Timer() as timer:
-            pass
-        self.assertGreaterEqual(timer.elapsed, 0.0)
+        no_times = benchmark_adc(
+            self.codes, self.centroids, self.queries, self.truth,
+            k=10, repeat=1)
+        self.assertIsNone(no_times["index_time_s"])
+        self.assertIsNone(no_times["train_time_s"])
+
+    def test_memory_uses_actual_dtypes(self):
+        report = memory_report(self.codes, self.centroids, id_bytes=4)
+        self.assertEqual(report["codes_bytes"], self.codes.nbytes)
+        self.assertEqual(report["codebook_bytes"], self.centroids.nbytes)
+        self.assertEqual(report["ids_bytes"], 4 * self.n)
+        self.assertEqual(
+            report["database_bytes"], self.codes.nbytes + 4 * self.n)
+
+        rng = np.random.default_rng(4)
+        wide = rng.normal(
+            size=(self.m, 257, self.dim // self.m)).astype(np.float32)
+        wide_codes = rng.integers(
+            0, 257, size=(self.n, self.m), dtype=np.uint16)
+        wide_report = memory_report(wide_codes, wide, id_bytes=4)
+        self.assertEqual(wide_codes.dtype, np.uint16)
+        self.assertEqual(wide_report["codes_bytes"], wide_codes.nbytes)
+        self.assertEqual(wide_report["codes_bytes"], 2 * report["codes_bytes"])
+        self.assertEqual(wide_report["codebook_bytes"], wide.nbytes)
+        self.assertEqual(wide_report["ids_bytes"], 4 * self.n)
+        self.assertEqual(wide_report["code_bits"], self.m * 9)
+
+        with_original = memory_report(
+            self.codes, self.centroids, original=self.data)
+        self.assertEqual(with_original["original_bytes"], self.data.nbytes)
+        self.assertEqual(
+            with_original["total_bytes"],
+            self.codes.nbytes + self.centroids.nbytes + self.data.nbytes)
+        self.assertAlmostEqual(
+            with_original["compression_ratio"],
+            (self.n * self.dim * 4) / with_original["total_bytes"])
+
+    def test_exact_row_matches_adc_schema(self):
+        adc_row = benchmark_adc(
+            self.codes, self.centroids, self.queries, self.truth,
+            k=10, repeat=1)
+        exact_row = benchmark_exact(
+            self.data, self.queries, self.truth, k=10, repeat=1)
+
+        self.assertEqual(list(exact_row), list(adc_row))
+        self.assertGreater(exact_row["recall_at_k"], 0.99)
+        self.assertEqual(exact_row["total_bytes"], self.data.nbytes)
+        self.assertEqual(exact_row["database_bytes"], self.data.nbytes)
+        self.assertEqual(exact_row["index_bytes"], 0)
+        self.assertEqual(exact_row["m"], 0)
+        self.assertEqual(exact_row["kstar"], 0)
+        self.assertEqual(
+            exact_row["code_bits"], 8 * self.data.dtype.itemsize * self.dim)
+        self.assertEqual(exact_row["compression_ratio"], 1.0)
+        self.assertIsNone(exact_row["index_time_s"])
+
+    def test_csv_round_trip(self):
+        rows = [
+            benchmark_adc(
+                self.codes, self.centroids, self.queries, self.truth,
+                k=10, repeat=1),
+            benchmark_exact(
+                self.data, self.queries, self.truth, k=10, repeat=1),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rows.csv"
+            for row in rows:
+                write_row(path, row)
+            with path.open(newline="") as handle:
+                reader = csv.DictReader(handle)
+                fieldnames = reader.fieldnames
+                loaded = list(reader)
+
+        self.assertEqual(fieldnames, list(rows[0]))
+        self.assertEqual(len(loaded), 2)
+        for loaded_row, row in zip(loaded, rows):
+            self.assertEqual(set(loaded_row), set(row))
+            for key, value in row.items():
+                if value is None:
+                    self.assertEqual(loaded_row[key], "")
+                elif isinstance(value, str):
+                    self.assertEqual(loaded_row[key], value)
+                else:
+                    self.assertAlmostEqual(
+                        float(loaded_row[key]), float(value), places=6)
 
 
 @unittest.skipUnless(
@@ -101,9 +191,14 @@ class TestSIFTPipeline(unittest.TestCase):
 
         centroids = train_pq(training, m=8, kstar=16)
         codes = encode_pq(database, centroids)
+        indices, distances = adc_search_batch(
+            codes, centroids, queries, k=10)
+        decoded = reconstruct(codes, centroids)
+        expected = ((decoded[indices] - queries[:, None, :]) ** 2).sum(axis=2)
+        np.testing.assert_allclose(distances, expected, rtol=1e-4, atol=1e-3)
+
         row = benchmark_adc(
             codes, centroids, queries, truth, k=10, repeat=1)
-        print(row)
         self.assertGreater(row["recall_at_k"], 0.0)
 
 
