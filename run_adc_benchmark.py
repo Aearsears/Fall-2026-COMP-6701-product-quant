@@ -2,9 +2,13 @@
 
 The training slice is disjoint from the searched database. The provided
 ground truth indexes the full database, so the script recomputes it with an
-exact search on the reduced database.
+exact search on the reduced database. The script prints one log line for
+each step.
 """
 import argparse
+import contextlib
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +34,34 @@ def parse_args():
     return parser.parse_args()
 
 
+def log(message):
+    """Print one progress line with the local time."""
+    print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True)
+
+
+@contextlib.contextmanager
+def progress(label, interval=15.0):
+    """Log the start, a heartbeat, and the elapsed time of one step."""
+    timer = Timer()
+    done = threading.Event()
+    start = time.perf_counter()
+
+    def heartbeat():
+        while not done.wait(interval):
+            log(f"{label}... {time.perf_counter() - start:.0f} s")
+
+    log(f"{label}...")
+    thread = threading.Thread(target=heartbeat, daemon=True)
+    thread.start()
+    try:
+        with timer:
+            yield timer
+    finally:
+        done.set()
+        thread.join()
+        log(f"{label}: {timer.elapsed:.1f} s")
+
+
 def load_data(data_dir, n_queries, k):
     """Load the database, queries, and the first k ground-truth columns."""
     database = np.load(data_dir / "sift1m_database.npy", mmap_mode="r")
@@ -48,6 +80,7 @@ def load_data(data_dir, n_queries, k):
 
 def main():
     args = parse_args()
+    log("loading data")
     database, queries, truth = load_data(
         args.data_dir, args.queries, args.k)
     n_total, dim = database.shape
@@ -72,29 +105,36 @@ def main():
 
     training = np.asarray(database[-args.train_size:], dtype=np.float32)
     database = database[:database_size]
-    truth = _exact_knn(database, queries, args.k)
+    log(f"database {len(database)} x {dim}, training {len(training)}, "
+        f"queries {len(queries)}, m={args.m}, kstar={args.kstar}")
 
-    print(f"database {len(database)} x {dim}, training {len(training)}, "
-          f"queries {len(queries)}, m={args.m}, kstar={args.kstar}")
+    with progress(f"ground truth: exact search on {len(database)} vectors"):
+        truth = _exact_knn(database, queries, args.k)
 
-    with Timer() as timer:
-        centroids = train_pq(training, args.m, args.kstar, random_state=args.seed)
+    with progress(
+            f"training m={args.m}, kstar={args.kstar} "
+            f"on {len(training)} vectors") as timer:
+        centroids = train_pq(
+            training, args.m, args.kstar, random_state=args.seed)
     train_time_s = timer.elapsed
 
-    with Timer() as timer:
+    with progress(f"encoding {len(database)} vectors") as timer:
         codes = encode_pq(database, centroids)
     encode_time_s = timer.elapsed
 
-    row = benchmark_adc(
-        codes, centroids, queries, truth, k=args.k,
-        train_time_s=train_time_s, encode_time_s=encode_time_s,
-        repeat=args.repeat, method="ADC", dataset="sift1m",
-        seed=args.seed, id_bytes=args.id_bytes, n_train=len(training))
+    with progress(
+            f"search: {len(queries)} queries, repeat={args.repeat}"):
+        row = benchmark_adc(
+            codes, centroids, queries, truth, k=args.k,
+            train_time_s=train_time_s, encode_time_s=encode_time_s,
+            repeat=args.repeat, method="ADC", dataset="sift1m",
+            seed=args.seed, id_bytes=args.id_bytes, n_train=len(training))
+
     write_row(args.out, row)
 
     for key, value in row.items():
         print(f"{key}: {value}")
-    print("wrote", args.out)
+    log(f"wrote {args.out}")
 
 
 if __name__ == "__main__":
