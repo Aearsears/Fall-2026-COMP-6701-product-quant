@@ -2,10 +2,16 @@
 import numpy as np
 
 
-def build_adc_lut(query, centroids):
-    """Return (m, kstar) squared distances from each query subvector."""
-    query = np.asarray(query, dtype=np.float32)
-    centroids = np.asarray(centroids, dtype=np.float32)
+def build_adc_lut(query, centroids, dtype=np.float32):
+    """Return (m, kstar) squared distances from each query subvector.
+
+    dtype selects the LUT precision. Use float64 for a reference LUT.
+    """
+    dtype = np.dtype(dtype)
+    if not np.issubdtype(dtype, np.floating):
+        raise ValueError("dtype must be a floating-point type")
+    query = np.asarray(query, dtype=dtype)
+    centroids = np.asarray(centroids, dtype=dtype)
     _check_centroids(centroids)
     m, _, dsub = centroids.shape
     if query.ndim != 1 or query.size != m * dsub:
@@ -14,29 +20,52 @@ def build_adc_lut(query, centroids):
     sub = query.reshape(m, dsub)
     lut = (centroids * centroids).sum(axis=2)
     lut += (sub * sub).sum(axis=1)[:, None]
-    lut -= 2.0 * np.einsum("md,mkd->mk", sub, centroids)
+    lut -= 2.0 * np.matmul(centroids, sub[:, :, None])[..., 0]
     np.maximum(lut, 0.0, out=lut)
     return lut
 
 
-def adc_search(codes, lut, k):
-    """Return (indices, distances) for the k smallest approximate distances."""
-    codes = np.asarray(codes)
-    lut = np.asarray(lut, dtype=np.float32)
+def adc_search(codes, lut, k, chunk=None):
+    """Return (indices, distances) for the k smallest approximate distances.
+
+    Equal distances are ordered by database index. chunk limits the scan
+    buffer to that many database rows. The default scans all rows.
+    """
+    codes = np.ascontiguousarray(codes)
+    lut = np.asarray(lut)
     if lut.ndim != 2:
         raise ValueError("lut must have shape (m, kstar)")
+    if not np.issubdtype(lut.dtype, np.floating):
+        raise ValueError("lut must be a floating-point array")
     _check_codes(codes, lut.shape[0], lut.shape[1])
     n = codes.shape[0]
     if k < 1 or k > n:
         raise ValueError("k must be in 1..n")
+    if chunk is None:
+        chunk = n
+    if chunk < 1:
+        raise ValueError("chunk must be at least 1")
 
-    distances = lut[np.arange(lut.shape[0]), codes].sum(axis=1)
-    best = np.argpartition(distances, k - 1)[:k]
-    best = best[np.argsort(distances[best], kind="stable")]
-    return best, distances[best]
+    if chunk >= n:
+        distances = _scan(codes, lut, 0, n)
+        best = _select(distances, k)
+        return best, distances[best]
+
+    candidates = []
+    candidate_distances = []
+    for start in range(0, n, chunk):
+        stop = min(start + chunk, n)
+        distances = _scan(codes, lut, start, stop)
+        local = _select(distances, min(k, stop - start))
+        candidates.append(local + start)
+        candidate_distances.append(distances[local])
+    candidates = np.concatenate(candidates)
+    candidate_distances = np.concatenate(candidate_distances)
+    best = _select(candidate_distances, k, candidates)
+    return candidates[best], candidate_distances[best]
 
 
-def adc_search_batch(codes, centroids, queries, k):
+def adc_search_batch(codes, centroids, queries, k, chunk=None):
     """Search every query. Return (q, k) indices and distances."""
     codes = np.asarray(codes)
     centroids = np.asarray(centroids, dtype=np.float32)
@@ -53,7 +82,7 @@ def adc_search_batch(codes, centroids, queries, k):
     distances = np.empty((len(queries), k), dtype=np.float32)
     for i, query in enumerate(queries):
         lut = build_adc_lut(query, centroids)
-        indices[i], distances[i] = adc_search(codes, lut, k)
+        indices[i], distances[i] = adc_search(codes, lut, k, chunk)
     return indices, distances
 
 
@@ -66,6 +95,24 @@ def reconstruct(codes, centroids):
     _check_codes(codes, m, kstar)
     decoded = centroids[np.arange(m), codes]
     return decoded.reshape(len(codes), m * dsub)
+
+
+def _scan(codes, lut, start, stop):
+    """Return summed ADC distances for codes[start:stop]."""
+    block = codes[start:stop]
+    distances = np.zeros(len(block), dtype=lut.dtype)
+    for j in range(lut.shape[0]):
+        distances += lut[j][block[:, j]]
+    return distances
+
+
+def _select(distances, k, indices=None):
+    """Return k positions of the smallest distances, with ties by index."""
+    if indices is None:
+        indices = np.arange(len(distances))
+    candidates = np.argpartition(distances, k - 1)[:k]
+    order = np.lexsort((indices[candidates], distances[candidates]))
+    return candidates[order]
 
 
 def _check_centroids(centroids):

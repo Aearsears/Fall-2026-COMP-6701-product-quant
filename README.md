@@ -46,6 +46,30 @@ Download the SIFT1m dataset using the dataset_sift1m script then run convert_sif
 It should create a folder "data" with the right file. You'll should have a sift1m folder containing 8 tfrecord for the complete dataset and 1 tfrecord for the test set. More info on the tensorflow dataset, we'll be using: https://www.tensorflow.org/datasets/catalog/sift1m
 
 In addition, you should have 4 .npy file. Those contains the numpy arrays for the dataset: sift1m_database.npy for complete dataset and the 3 other are for the test set. In the notebook, it is explain how the tests arrays are splited.
+
+## Run the benchmarks
+
+`run_adc_benchmark.py` trains a PQ codebook, encodes the database, runs ADC,
+and appends one row to a CSV file. The script takes the training vectors from
+the end of the database. The searched set does not contain the training rows.
+The script computes the ground truth again with an exact search.
+
+Run a quick smoke test with a small codebook:
+
+```bash
+python run_adc_benchmark.py --train-size 2000 --kstar 16 --queries 5 --repeat 1 --out results/smoke.csv
+```
+
+Run the SIFT1M setting from the paper (`m=8`, `kstar=256`, 100k training vectors):
+
+```bash
+python run_adc_benchmark.py --m 8 --kstar 256 --queries 100 --train-size 100000 --repeat 3 --out results/adc_sift1m.csv
+```
+
+A full run trains 8 k-means models on 100k vectors. It takes several minutes on a CPU.
+
+## Project guidelines from moodle
+
 Objective: Understand how a vector database trades retrieval accuracy for speed and memory.
 
 Implementation: Implement exact nearest-neighbor search, k-means, product quantization, and approximate distance computation using lookup tables.
