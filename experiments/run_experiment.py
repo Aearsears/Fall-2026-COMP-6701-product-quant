@@ -49,14 +49,18 @@ def read_settings():
     parser.add_argument("--database-size", type=int, default=2000)
     parser.add_argument("--train-size", type=int, default=1024)
     parser.add_argument("--queries", type=int, default=20)
+    parser.add_argument("--query-start", type=int, default=0,
+                        help="First query row (zero-based).")
     parser.add_argument("--train-start", type=int, default=None,
                         help="First training row; defaults to database size. Fix across size comparisons.")
     parser.add_argument("--m", type=int, nargs="+", default=[8])
     parser.add_argument("--kstar", type=int, nargs="+", default=[16, 256])
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--experiment", choices=("paired_pilot", "compression", "scalability"),
+    parser.add_argument("--experiment", choices=("paired_pilot", "compression", "scalability", "held_out"),
                         default="paired_pilot")
     args = parser.parse_args()
+    if args.query_start < 0 or args.queries < 1:
+        parser.error("--query-start must be nonnegative and --queries must be positive")
     if args.train_start is not None and args.train_start < args.database_size:
         parser.error("--train-start must be at least --database-size (disjoint sets)")
     return args
@@ -70,7 +74,10 @@ def load_vectors(args):
     training_end = training_start + args.train_size
     database = source[:args.database_size].copy()
     training = source[training_start:training_end].copy()
-    queries = query_source[:args.queries].copy()
+    query_end = args.query_start + args.queries
+    if query_end > len(query_source):
+        raise SystemExit(f"Query rows [{args.query_start}:{query_end}] exceed the {len(query_source)} available rows.")
+    queries = query_source[args.query_start:query_end].copy()
     print(f"Database: {len(database)}, training: {len(training)}, "
           f"queries: {len(queries)}", flush=True)
     return database, training, queries
@@ -246,7 +253,7 @@ def save_results(args, started, commit, before_hashes, database, training,
         "m_values": args.m, "kstar_values": args.kstar, "seed": args.seed,
         "database_slice": f"0:{args.database_size}",
         "training_slice": f"{training_start}:{training_end}",
-        "queries_slice": f"0:{args.queries}", "query_repeats": 5,
+        "queries_slice": f"{args.query_start}:{args.query_start + len(queries)}", "query_repeats": 5,
         "timing": (f"full {len(queries)}-query call, one full-batch warmup "
                    "per method; rotating order"),
         "excluded_from_query_time": [

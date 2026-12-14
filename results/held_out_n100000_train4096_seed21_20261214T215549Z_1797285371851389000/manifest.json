@@ -1,0 +1,67 @@
+{
+  "started_utc": "2026-12-14T21:55:49.262028+00:00",
+  "commit": "2560bc4206d0365b78168866bab306aec83e1832",
+  "runner_sha256": "95cce8f4eb62dac2ccbf2873c1fa59a370df58a3c7129290805db226513e1e75",
+  "git_status_before_outputs": " M .gitignore\n M README.md\n M experiments/run_experiment.py\n?? results/held_out_n100000_train4096_seed0_20261214T215516Z_1797285340098778000/\n?? results/held_out_n10000_train4096_seed0_20261214T215505Z_1797285316316485000/\n?? results/held_out_n10000_train4096_seed21_20261214T215540Z_1797285349021054000/\n",
+  "source_sha256": {
+    "adc.py": "c41e7c380fc72378274caa86a4f6313cd177138a1f9bcd956e56aceb75b42a1e",
+    "benchmark.py": "71350dbf470edcd95138f7c15783c0a229cececc8a736f890b1514ac9800fe73",
+    "kmeans.py": "e25e805d79e1058259f97ed1da2b3dc0e1ea61f49e3ca0a9f53ba60c05286a09",
+    "product_quantization.py": "7d40a2c0d1daa3935f2da8ce2eee97c41d90129f9d7d7224164373b54439d89e",
+    "metrics.py": "5c52f6ca075d129ad273ab47398d8d050393a51cd58c57d0f99368fc3e8d8680"
+  },
+  "python": "3.12.16 (main, Oct 26 2026, 13:59:40) [Clang 23.1.3 ]",
+  "python_executable": "/Users/johnchau/IdeaProjects/Fall-2026-COMP-6701-product-quant/.venv/bin/python",
+  "numpy": "2.5.5",
+  "platform": "macOS-15.7.7-arm64-arm-64bit",
+  "machine": "arm64",
+  "experiment": "held_out",
+  "m_values": [
+    8
+  ],
+  "kstar_values": [
+    256
+  ],
+  "seed": 21,
+  "database_slice": "0:100000",
+  "training_slice": "100000:104096",
+  "queries_slice": "100:200",
+  "query_repeats": 5,
+  "timing": "full 100-query call, one full-batch warmup per method; rotating order",
+  "excluded_from_query_time": [
+    "loading",
+    "training",
+    "encoding",
+    "reference generation",
+    "recall calculation",
+    "diagnostics",
+    "file writing"
+  ],
+  "construction": "one measured build after warmup; not a five-repeat construction median",
+  "reference": "independent float64 direct squared differences; stable row-ID tie order",
+  "exact_implementation": "src.benchmark._exact_knn, float64",
+  "ADC_implementation": "src.adc.adc_search_batch, float32, chunk=None",
+  "storage": "database payload for exact; codes plus codebooks for ADC; no extra IDs/metadata",
+  "known_issue": "ADC ID tie selection unresolved; preliminary results",
+  "thread_environment": {
+    "OMP_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null,
+    "MKL_NUM_THREADS": null,
+    "VECLIB_MAXIMUM_THREADS": null
+  },
+  "data_slice_sha256": {
+    "database": "d0ad618c42429e9e2261e37e7ecaf042af58e47117ad62d5935457e129d0ab21",
+    "training": "932bf44f15067a2ca00a79c79f6bcc185fd885543a9f3246ddc636b971d50c1b",
+    "queries": "46540003b02f4c9b5f535f0798cad2132a240f13bf35a87d7624aa76ebaa5642"
+  },
+  "tie_diagnostics": {
+    "ADC_m8_K256": {
+      "queries_with_cutoff_ties": 2,
+      "sets_changed_by_explicit_ID_rule": 1,
+      "ID_ordered_recall_at_10": 0.377,
+      "reconstruction_distance_check": "passed"
+    }
+  },
+  "installed_packages": "absl-py==2.5.1\nastunparse==1.6.3\nattrs==26.1.0\ncertifi==2026.11.20\ncharset-normalizer==3.5.3\ndm-tree==0.1.10\ndocstring_parser==0.18.0\neinops==0.8.2\netils==1.15.0\nflatbuffers==25.12.19\nfsspec==2026.9.0\ngast==0.7.0\ngoogle-pasta==0.2.0\ngoogleapis-common-protos==1.76.0\ngrpcio==1.85.4\nh5py==3.14.0\nidna==3.20\nimmutabledict==4.3.1\nimportlib_resources==7.1.0\nkeras==3.15.1\nlibclang==18.1.1\nmarkdown-it-py==4.3.0\nmdurl==0.1.2\nml_dtypes==0.7.0\nnamex==0.1.0\nnumpy==2.5.5\nopt_einsum==3.4.0\noptree==0.20.0\npackaging==26.4\npromise==2.3\nprotobuf==7.36.2\npsutil==7.2.2\npyarrow==26.0.1\nPygments==2.21.0\nPyYAML==6.0.4\nrequests==2.34.2\nrich==15.0.0\nsetuptools==84.2.1\nsimple-parsing==0.1.9\nsix==1.17.0\ntensorflow==2.21.0\ntensorflow-datasets==4.9.10\ntensorflow-metadata==1.21.0\ntermcolor==3.3.0\ntoml==0.10.2\ntqdm==4.70.1\ntyping_extensions==4.16.0\nurllib3==2.8.0\nwheel==0.48.0\nwrapt==2.5.2\nzipp==4.1.2\n",
+  "numpy_build": "Build Dependencies:\n  blas:\n    detection method: system\n    found: true\n    include directory: unknown\n    lib directory: unknown\n    name: accelerate\n    openblas configuration: unknown\n    pc file directory: unknown\n    version: unknown\n  lapack:\n    detection method: system\n    found: true\n    include directory: unknown\n    lib directory: unknown\n    name: accelerate\n    openblas configuration: unknown\n    pc file directory: unknown\n    version: unknown\nCompilers:\n  c:\n    commands: cc\n    linker: ld64\n    name: clang\n    version: 17.0.0\n  c++:\n    commands: c++\n    linker: ld64\n    name: clang\n    version: 17.0.0\n  cython:\n    commands: cython\n    linker: cython\n    name: cython\n    version: 3.3.1\nMachine Information:\n  build:\n    cpu: aarch64\n    endian: little\n    family: aarch64\n    system: darwin\n  host:\n    cpu: aarch64\n    endian: little\n    family: aarch64\n    system: darwin\nPython Information:\n  path: /private/var/folders/2s/vty41l455yv698g4xkgfv7z00000gn/T/build-env-6pf4ytr0/bin/python\n  version: '3.12'\nSIMD Extensions:\n  baseline:\n  - NEON\n  - NEON_FP16\n  - NEON_VFPV4\n  - ASIMD\n  found:\n  - ASIMDHP\n  - ASIMDDP\n  not found:\n  - ASIMDFHM\n  - SVE\n\n"
+}
