@@ -108,10 +108,21 @@ def _scan(codes, lut, start, stop):
 
 def _select(distances, k, indices=None):
     """Return k positions of the smallest distances, with ties by index."""
-    if indices is None:
-        indices = np.arange(len(distances))
-    candidates = np.argpartition(distances, k - 1)[:k]
-    order = np.lexsort((indices[candidates], distances[candidates]))
+    # Partition only to find the cutoff. Arbitrary ties can straddle it.
+    cutoff = np.partition(distances, k - 1)[k - 1]
+    if np.isnan(cutoff):
+        closer = np.flatnonzero(~np.isnan(distances))
+        tied = np.flatnonzero(np.isnan(distances))
+    else:
+        closer = np.flatnonzero(distances < cutoff)
+        tied = np.flatnonzero(distances == cutoff)
+    remaining = k - len(closer)
+    # Local positions are already in index order. Merged chunks may not be.
+    if indices is not None and len(tied) > remaining:
+        tied = tied[np.argpartition(indices[tied], remaining - 1)[:remaining]]
+    candidates = np.concatenate((closer, tied[:remaining]))
+    ids = candidates if indices is None else indices[candidates]
+    order = np.lexsort((ids, distances[candidates]))
     return candidates[order]
 
 
