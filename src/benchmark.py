@@ -154,7 +154,7 @@ def benchmark_adc(codes, centroids, queries, ground_truth, k=10, *,
 
 
 def benchmark_exact(database, queries, ground_truth, k=10, repeat=3, *,
-                    method="exact", dataset="", seed=0):
+                    method="exact", dataset="", seed=0, query_chunk=8):
     """Run exact search, then return one flat result row for CSV output."""
     database = np.asarray(database)
     queries = np.asarray(queries)
@@ -168,13 +168,13 @@ def benchmark_exact(database, queries, ground_truth, k=10, repeat=3, *,
     _check_ground_truth(ground_truth, len(queries), k)
 
     if len(queries):
-        _exact_knn(database, queries[:1], k)
+        _exact_knn(database, queries[:1], k, query_chunk=query_chunk)
 
     indices = None
     elapsed = []
     for _ in range(repeat):
         with Timer() as timer:
-            indices = _exact_knn(database, queries, k)
+            indices = _exact_knn(database, queries, k, query_chunk=query_chunk)
         elapsed.append(timer.elapsed)
 
     query_time_s = float(np.median(elapsed))

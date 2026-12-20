@@ -1,6 +1,8 @@
 # SIFT1M CPU experiments
 
-The CSV contains five exact baselines and twenty PQ runs. For each database
+See [Experiment 2](batch1/) and [Experiment 3](batch8/) for matched batches of one and eight.
+
+The original CSV contains five exact baselines and twenty PQ runs. For each database
 prefix we used the same first 100 test queries and recomputed exact top-ten
 neighbors. Each code length uses 256 centroids per block trained once on the
 last 5,000 database vectors (seed 0), disjoint from every prefix.
@@ -19,8 +21,8 @@ python check_experiments.py
 python plot_experiments.py results/repeat.csv --out results/repeat
 ```
 
-The saved results used the ADC tie-breaking change in PR #10 (af6917c).
-Use that revision of src/adc.py or the merged fix when comparing runs.
+The saved results used the ADC tie-breaking change in PR #10.
+Run the matched experiments from a checkout that includes PR #10.
 Earlier versions can return different IDs at equal distances and have
 different selection costs. The original run used an Apple M5 Max CPU,
 macOS 27.2, Python 3.14.11, NumPy 2.4.6 and Matplotlib 3.11.2.

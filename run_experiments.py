@@ -5,6 +5,7 @@ from time import perf_counter
 
 import numpy as np
 
+from src.adc import _select
 from src.benchmark import _exact_knn, benchmark_adc, benchmark_exact, write_row
 from src.product_quantization import encode_pq, train_pq
 
@@ -13,10 +14,23 @@ WIDTHS = (4, 8, 16, 32)
 TRAIN, QUERIES, KSTAR, SEED = 5000, 100, 256, 0
 
 
+def check_tie_breaking():
+    """The saved experiments use ascending IDs at the top-k cutoff."""
+    if not np.array_equal(_select(np.zeros(20), 5), np.arange(5)):
+        raise SystemExit("Matched runs require deterministic ADC tie-breaking (PR #10).")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=Path('results/sift.csv'))
+    parser.add_argument('--single-query', action='store_true',
+                        help='Run both methods one query at a time and save an exact8.csv control.')
     args = parser.parse_args()
+    if args.single_query:
+        check_tie_breaking()
+        control_path = args.out.with_name('exact8.csv')
+        if control_path.exists() or control_path == args.out:
+            parser.error('Choose a fresh directory for sift.csv and exact8.csv.')
     if args.out.exists():
         parser.error('Choose a fresh --out path to preserve earlier results.')
     x = np.load('data/sift1m_database.npy', mmap_mode='r')
@@ -27,7 +41,11 @@ def main():
     truth = {}
     for n in SIZES:
         truth[n] = _exact_knn(x[:n], q, 10)
-        row = benchmark_exact(x[:n], q, truth[n], **settings)
+        if args.single_query:
+            control = benchmark_exact(x[:n], q, truth[n], query_chunk=8, **settings)
+            write_row(control_path, control)
+        row = benchmark_exact(x[:n], q, truth[n],
+                              query_chunk=1 if args.single_query else 8, **settings)
         assert row['recall_at_k'] == 1
         write_row(args.out, row)
         print('Exact', n, row['ms_per_query'], flush=True)
