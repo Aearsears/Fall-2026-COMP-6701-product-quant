@@ -1,0 +1,3 @@
+method,n_database,n_train,n_queries,dim,m,kstar,top_k,seed,query_repeats,median_ms_per_query,min_ms_per_query,max_ms_per_query,recall_at_10,train_time_s,encode_time_s,index_time_s,total_representation_bytes
+exact,100000,0,100,128,0,0,10,21,5,2.4312054098118097,2.381154999602586,2.502710419939831,1.0,,,,51200000
+ADC_m8_K256,100000,4096,100,128,8,256,10,21,5,1.6177308291662484,1.6122250002808869,1.671131249750033,0.377,3.725330541958101,3.980375041021034,7.705705582979135,931072
