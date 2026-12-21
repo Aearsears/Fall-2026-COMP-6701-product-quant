@@ -1,4 +1,31 @@
-# Experiment results
+# Supplementary scaling and held-out queries
+
+The supplementary study extends the [preliminary 10,000-vector comparisons](#preliminary-10000-vector-results)
+with a size sweep at 10,000, 25,000, 50,000 and 100,000 database vectors.
+At the two endpoints, it tests seeds 0, 21 and 42 on the original 100
+queries and 100 held-out queries. It uses an 8-byte code with 256
+centroids per block and 4,096 fixed training rows outside every searched
+prefix.
+
+| Database vectors | Original mean Recall@10 | Held-out mean Recall@10 | Held-out ADC speedup |
+|---:|---:|---:|---:|
+| 10,000 | 54.5% | 50.0% | 0.85–0.90× |
+| 100,000 | 41.7% | 37.7% | 1.43–1.50× |
+
+ADC was slower at 10,000 vectors and faster at 100,000 on both query
+sets for all three seeds. Separate query blocks produced different
+absolute recall. Each speedup pairs exact and ADC timings from the
+same run.
+
+[Reproduction commands](../README.md#test-and-reproduce-the-supplementary-experiments)
+cover the full sweep, the seed repeats and the held-out tests. Saved
+runs are in the `scalability_*` and `held_out_*` directories here,
+with one manifest and the raw timing repeats per run. These measurements
+were recorded on [revision `be3fbc8`](https://github.com/Aearsears/Fall-2026-COMP-6701-product-quant/tree/be3fbc83eb8ce7f9b1d355d759962568c5652d88)
+before the merge of the ADC tie-breaking fix. Use that revision to
+reproduce the recorded ADC behavior.
+
+# Preliminary 10,000-vector results
 
 PQ stores compact approximations of vectors. These experiments measure how its settings affect **neighbour recovery, search time, construction time, and stored bytes**. Exact search supplies the correct neighbours and a runtime baseline.
 
@@ -201,4 +228,4 @@ python experiments/run_experiment.py --experiment compression --database-size 10
 
 Each invocation prints its own output folder under `results/`. Pass that folder to the same summarizer. Measurements may differ in timing between runs.
 
-The next planned comparisons vary database size with fixed training/query data and examine sensitivity to training initialization.
+See the [scaling and held-out comparison above](#supplementary-scaling-and-held-out-queries) for the follow-up results.
